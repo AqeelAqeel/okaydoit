@@ -1,0 +1,37 @@
+{
+  "model": {
+    "provider": "glm",
+    "apiKey": "${AGENT_MODEL_API_KEY}",
+    "model": "glm-4"
+  },
+  "agent": {
+    "id": "${AGENT_ID}",
+    "userId": "${AGENT_USER_ID}",
+    "systemPromptPath": "/root/.openclaw/workspace/SYSTEM_PROMPT.md"
+  },
+  "server": {
+    "port": 8080,
+    "host": "0.0.0.0"
+  },
+  "workspace": {
+    "path": "/root/.openclaw/workspace",
+    "files": ["IDENTITY.md", "MEMORY.md", "GOALS.md"]
+  },
+  "integrations": {
+    "whatsapp": {
+      "enabled": "${WHATSAPP_ENABLED:-false}",
+      "phoneNumberId": "${WHATSAPP_PHONE_NUMBER_ID}",
+      "accessToken": "${WHATSAPP_ACCESS_TOKEN}"
+    },
+    "google": {
+      "enabled": "${GOOGLE_ENABLED:-false}",
+      "accessToken": "${GOOGLE_ACCESS_TOKEN}",
+      "refreshToken": "${GOOGLE_REFRESH_TOKEN}"
+    }
+  },
+  "limits": {
+    "maxContextTokens": 128000,
+    "compactThreshold": 100000,
+    "idleTimeoutMinutes": 30
+  }
+}

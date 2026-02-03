@@ -1,0 +1,29 @@
+{
+  "model": {
+    "provider": "openai-compatible",
+    "baseUrl": "${MODEL_BASE_URL}",
+    "apiKey": "${MODEL_API_KEY}",
+    "model": "${MODEL_NAME}"
+  },
+  "channels": {
+    "whatsapp": {
+      "enabled": true,
+      "dmPolicy": "pairing",
+      "sendReadReceipts": true,
+      "textChunkLimit": 4000
+    }
+  },
+  "gateway": {
+    "port": 18789,
+    "bind": "0.0.0.0",
+    "corsOrigins": ["*"]
+  },
+  "agent": {
+    "id": "${AGENT_ID}",
+    "systemPromptPath": "/root/.openclaw/prompts/system.md"
+  },
+  "memory": {
+    "enabled": true,
+    "workspacePath": "/root/.openclaw/workspace"
+  }
+}
