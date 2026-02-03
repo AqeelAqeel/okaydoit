@@ -1,0 +1,22 @@
+{
+  "model": {
+    "provider": "openai",
+    "apiKey": "${MODEL_API_KEY}",
+    "baseUrl": "${MODEL_BASE_URL}",
+    "model": "${MODEL_NAME}"
+  },
+  "agent": {
+    "id": "${AGENT_ID}",
+    "userId": "${AGENT_USER_ID}",
+    "workspacePath": "/root/.openclaw/workspace"
+  },
+  "server": {
+    "port": 18789,
+    "host": "0.0.0.0"
+  },
+  "channels": {
+    "whatsapp": {
+      "enabled": true
+    }
+  }
+}

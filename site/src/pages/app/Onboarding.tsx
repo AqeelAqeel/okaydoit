@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { api, type Agent, type QRCodeEvent } from '../../api';
 
-type Step = 'brain' | 'provisioning' | 'whatsapp' | 'ready';
+type Step = 'brain' | 'checkout' | 'provisioning' | 'whatsapp' | 'ready';
 
 const BRAINS = [
   { id: 'gpt4', name: 'GPT-4o', desc: 'OpenAI flagship', icon: '🧠' },
@@ -12,8 +12,10 @@ const BRAINS = [
 
 export default function Onboarding() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [step, setStep] = useState<Step>('brain');
   const [error, setError] = useState<string | null>(null);
+  const [isRedirecting, setIsRedirecting] = useState(false);
 
   const [userId] = useState(() => {
     const stored = localStorage.getItem('okaydoit_user_id');
@@ -23,14 +25,63 @@ export default function Onboarding() {
     return newId;
   });
 
-  const [selectedBrain, setSelectedBrain] = useState('gpt4');
-  const [useOwnKey, setUseOwnKey] = useState(false);
-  const [ownApiKey, setOwnApiKey] = useState('');
+  const [selectedBrain, setSelectedBrain] = useState(() => {
+    return localStorage.getItem('okaydoit_selected_brain') || 'gpt4';
+  });
+  const [useOwnKey, setUseOwnKey] = useState(() => {
+    return localStorage.getItem('okaydoit_use_own_key') === 'true';
+  });
+  const [ownApiKey, setOwnApiKey] = useState(() => {
+    return localStorage.getItem('okaydoit_own_api_key') || '';
+  });
   const [agent, setAgent] = useState<Agent | null>(null);
   const [qrCode, setQrCode] = useState<string | null>(null);
 
+  // Handle Stripe checkout return
+  useEffect(() => {
+    const checkoutStatus = searchParams.get('checkout');
+    const sessionId = searchParams.get('session_id');
+
+    if (checkoutStatus === 'success' && sessionId) {
+      setStep('checkout');
+      // Verify the session and proceed
+      api.verifyCheckoutSession(sessionId, userId)
+        .then(async () => {
+          // Clear the URL params
+          setSearchParams({});
+          // Proceed to provisioning
+          setStep('provisioning');
+          const brain = localStorage.getItem('okaydoit_selected_brain') || 'gpt4';
+          const useKey = localStorage.getItem('okaydoit_use_own_key') === 'true';
+          const apiKey = localStorage.getItem('okaydoit_own_api_key') || undefined;
+
+          const newAgent = await api.createAgent(userId, {
+            brain,
+            apiKey: useKey ? apiKey : undefined,
+          });
+          setAgent(newAgent);
+          localStorage.setItem('okaydoit_agent_id', newAgent.id);
+          // Clean up stored preferences
+          localStorage.removeItem('okaydoit_selected_brain');
+          localStorage.removeItem('okaydoit_use_own_key');
+          localStorage.removeItem('okaydoit_own_api_key');
+        })
+        .catch((err) => {
+          setError(String(err));
+          setStep('brain');
+          setSearchParams({});
+        });
+    } else if (checkoutStatus === 'canceled') {
+      setSearchParams({});
+      setError('Checkout was canceled. Please try again.');
+    }
+  }, [searchParams, userId, setSearchParams]);
+
   // Check for existing agent
   useEffect(() => {
+    // Don't check if we're handling checkout return
+    if (searchParams.get('checkout')) return;
+
     api.getAgentByUser(userId).then(existing => {
       if (existing && existing.status !== 'terminated') {
         setAgent(existing);
@@ -46,7 +97,7 @@ export default function Onboarding() {
         }
       }
     }).catch(() => {});
-  }, [userId, navigate]);
+  }, [userId, navigate, searchParams]);
 
   const handleContinue = async () => {
     if (useOwnKey && !ownApiKey.trim()) {
@@ -55,18 +106,22 @@ export default function Onboarding() {
     }
 
     setError(null);
-    setStep('provisioning');
+    setIsRedirecting(true);
+
+    // Store preferences for after checkout
+    localStorage.setItem('okaydoit_selected_brain', selectedBrain);
+    localStorage.setItem('okaydoit_use_own_key', String(useOwnKey));
+    if (useOwnKey && ownApiKey) {
+      localStorage.setItem('okaydoit_own_api_key', ownApiKey);
+    }
 
     try {
-      const newAgent = await api.createAgent(userId, {
-        brain: selectedBrain,
-        apiKey: useOwnKey ? ownApiKey : undefined,
-      });
-      setAgent(newAgent);
-      localStorage.setItem('okaydoit_agent_id', newAgent.id);
+      // Create Stripe checkout session and redirect
+      const { url } = await api.createCheckoutSession(userId);
+      window.location.href = url;
     } catch (err) {
-      setError(String(err));
-      setStep('brain');
+      setError(err instanceof Error ? err.message : 'Failed to start checkout');
+      setIsRedirecting(false);
     }
   };
 
@@ -185,14 +240,31 @@ export default function Onboarding() {
             {/* Continue */}
             <button
               onClick={handleContinue}
-              className="w-full py-4 bg-blue-600 hover:bg-blue-500 rounded-xl font-semibold transition-colors"
+              disabled={isRedirecting}
+              className="w-full py-4 bg-blue-600 hover:bg-blue-500 disabled:bg-blue-600/50 disabled:cursor-not-allowed rounded-xl font-semibold transition-colors flex items-center justify-center gap-2"
             >
-              Continue → $29/mo
+              {isRedirecting ? (
+                <>
+                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  Redirecting to checkout...
+                </>
+              ) : (
+                'Continue → $29/mo'
+              )}
             </button>
 
             <p className="text-center text-xs text-gray-500">
               Flat fee for runtime. {useOwnKey ? 'You pay API costs directly.' : 'API usage included.'}
             </p>
+          </div>
+        )}
+
+        {/* Checkout verification */}
+        {step === 'checkout' && (
+          <div className="text-center py-12">
+            <div className="w-16 h-16 mx-auto mb-6 border-4 border-green-500 border-t-transparent rounded-full animate-spin" />
+            <h2 className="text-xl font-semibold mb-2">Verifying payment...</h2>
+            <p className="text-gray-400">Setting up your subscription</p>
           </div>
         )}
 

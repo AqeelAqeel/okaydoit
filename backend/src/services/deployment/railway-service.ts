@@ -39,7 +39,7 @@ export class RailwayDeployment {
       }
     `, { projectId: this.projectId, environmentId: this.environmentId });
 
-    const serviceId = createResult.serviceCreate.id;
+    const serviceId = (createResult.serviceCreate as { id: string }).id;
 
     // Deploy from Docker image
     await this.graphql(`
@@ -58,13 +58,14 @@ export class RailwayDeployment {
       }
     `, { serviceId, environmentId: this.environmentId });
 
-    // Set environment variables
+    // Set environment variables using default brain config
+    const brainConfig = config.getBrainConfig(config.defaultBrain);
     await this.setServiceVariables(serviceId, {
       AGENT_ID: agentId,
       AGENT_USER_ID: userId,
-      MODEL_API_KEY: config.modelApiKey,
-      MODEL_BASE_URL: config.modelBaseUrl,
-      MODEL_NAME: config.modelName,
+      MODEL_API_KEY: brainConfig.apiKey,
+      MODEL_BASE_URL: brainConfig.baseUrl,
+      MODEL_NAME: brainConfig.model,
       PORT: '18789',
     });
 
@@ -114,7 +115,7 @@ export class RailwayDeployment {
       }
     `, { serviceId, environmentId: this.environmentId });
 
-    return result.serviceDomainCreate.domain;
+    return (result.serviceDomainCreate as { domain: string }).domain;
   }
 
   /**
@@ -140,7 +141,14 @@ export class RailwayDeployment {
       }
     `, { serviceId, environmentId: this.environmentId });
 
-    const instance = result.service?.serviceInstances?.edges?.[0]?.node;
+    const service = result.service as {
+      serviceInstances?: {
+        edges?: Array<{
+          node?: { status?: string; domains?: Array<{ domain?: string }> }
+        }>
+      }
+    } | undefined;
+    const instance = service?.serviceInstances?.edges?.[0]?.node;
     const domain = instance?.domains?.[0]?.domain;
 
     return {

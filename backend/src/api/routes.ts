@@ -4,6 +4,7 @@ import { provisioningRoutes } from './provisioning.js';
 import { webhookRoutes } from './webhooks.js';
 import { onboardingRoutes } from './onboarding.js';
 import { channelRoutes } from './channels.js';
+import { stripeRoutes } from './stripe.js';
 
 export async function registerRoutes(app: FastifyInstance) {
   // Agent lifecycle
@@ -15,9 +16,12 @@ export async function registerRoutes(app: FastifyInstance) {
   // GPU provisioning
   app.register(provisioningRoutes, { prefix: '/api/provisioning' });
 
-  // Incoming webhooks (WhatsApp, etc.)
+  // Incoming webhooks (WhatsApp, Stripe, etc.)
   app.register(webhookRoutes, { prefix: '/webhooks' });
 
   // User onboarding & integration setup
   app.register(onboardingRoutes, { prefix: '/api/onboarding' });
+
+  // Stripe payments
+  app.register(stripeRoutes, { prefix: '/api/stripe' });
 }

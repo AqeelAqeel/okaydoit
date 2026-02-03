@@ -53,7 +53,7 @@ export class VastService {
       throw new Error(`VAST API error: ${response.status} - ${error}`);
     }
 
-    return response.json();
+    return response.json() as Promise<T>;
   }
 
   async listOffers(tier?: string): Promise<GpuOffer[]> {

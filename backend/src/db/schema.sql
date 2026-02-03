@@ -28,6 +28,8 @@ create table if not exists agents (
   gateway_url text,
   whatsapp_connected boolean default false,
   whatsapp_phone text,
+  telegram_connected boolean default false,
+  telegram_chat_id text,
   last_error text,
   created_at timestamptz default now(),
   updated_at timestamptz default now(),
@@ -49,6 +51,7 @@ create table if not exists usage (
 -- Indexes
 create index if not exists idx_agents_user_id on agents(user_id);
 create index if not exists idx_agents_status on agents(status);
+create index if not exists idx_agents_whatsapp_phone on agents(whatsapp_phone) where whatsapp_phone is not null;
 create index if not exists idx_subscriptions_user_id on subscriptions(user_id);
 create index if not exists idx_usage_agent_date on usage(agent_id, date);
 

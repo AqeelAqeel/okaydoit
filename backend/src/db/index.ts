@@ -39,6 +39,8 @@ export interface Agent {
   gateway_url: string | null;
   whatsapp_connected: boolean;
   whatsapp_phone: string | null;
+  telegram_connected: boolean;
+  telegram_chat_id: string | null;
   last_error: string | null;
   created_at: string;
   last_active_at: string | null;
@@ -57,14 +59,14 @@ export const db = {
       return data;
     },
 
-    async create(userId: string, tier = 'trial'): Promise<Subscription> {
-      const { data, error } = await supabase
+    async create(data: { userId: string; tier?: string }): Promise<Subscription> {
+      const { data: subscription, error } = await supabase
         .from('subscriptions')
-        .insert({ user_id: userId, tier, status: 'trialing' })
+        .insert({ user_id: data.userId, tier: data.tier || 'trial', status: 'trialing' })
         .select()
         .single();
       if (error) throw error;
-      return data;
+      return subscription;
     },
 
     async update(id: string, updates: Partial<Subscription>): Promise<Subscription> {
@@ -100,19 +102,29 @@ export const db = {
       return data;
     },
 
-    async create(data: { userId: string; brain: string; hasOwnKey: boolean }): Promise<Agent> {
+    async create(data: { userId: string; brain?: string; hasOwnKey?: boolean }): Promise<Agent> {
       const { data: agent, error } = await supabase
         .from('agents')
         .insert({
           user_id: data.userId,
-          brain: data.brain,
-          has_own_key: data.hasOwnKey,
+          brain: data.brain || 'gpt4',
+          has_own_key: data.hasOwnKey || false,
           status: 'provisioning',
         })
         .select()
         .single();
       if (error) throw error;
       return agent;
+    },
+
+    async findByPhone(phone: string): Promise<Agent | null> {
+      const { data } = await supabase
+        .from('agents')
+        .select('*')
+        .eq('whatsapp_phone', phone)
+        .neq('status', 'terminated')
+        .single();
+      return data;
     },
 
     async update(id: string, updates: Partial<Agent>): Promise<Agent> {
@@ -142,16 +154,17 @@ export const db = {
       // Upsert usage record
       const { data: existing } = await supabase
         .from('usage')
-        .select('id, ' + field)
+        .select('*')
         .eq('agent_id', agentId)
         .eq('date', today)
         .single();
 
       if (existing) {
+        const currentValue = (existing as Record<string, number>)[field] || 0;
         await supabase
           .from('usage')
-          .update({ [field]: (existing[field] || 0) + amount })
-          .eq('id', existing.id);
+          .update({ [field]: currentValue + amount })
+          .eq('id', (existing as { id: string }).id);
       } else {
         await supabase
           .from('usage')

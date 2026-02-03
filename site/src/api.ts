@@ -135,4 +135,36 @@ export const api = {
     const res = await fetch(url);
     return res.json();
   },
+
+  // Stripe payments
+  async createCheckoutSession(userId: string): Promise<{ sessionId: string; url: string }> {
+    const res = await fetch(`${API_BASE}/stripe/checkout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId }),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Failed to create checkout session');
+    }
+    return res.json();
+  },
+
+  async verifyCheckoutSession(sessionId: string, userId: string): Promise<{ success: boolean; subscription: { tier: string; status: string } }> {
+    const res = await fetch(`${API_BASE}/stripe/verify-session`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId, userId }),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Failed to verify checkout session');
+    }
+    return res.json();
+  },
+
+  async getSubscriptionStatus(userId: string): Promise<{ hasSubscription: boolean; tier?: string; status?: string; canProvision: boolean }> {
+    const res = await fetch(`${API_BASE}/stripe/subscription/${userId}`);
+    return res.json();
+  },
 };

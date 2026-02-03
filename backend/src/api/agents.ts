@@ -19,7 +19,7 @@ export async function agentRoutes(app: FastifyInstance) {
     // Ensure user has a subscription (create trial if none)
     let subscription = await db.subscriptions.findByUserId(userId);
     if (!subscription) {
-      subscription = await db.subscriptions.create({ userId, tier: 'trial' });
+      subscription = await db.subscriptions.create({ userId });
     }
 
     // Create or return existing agent

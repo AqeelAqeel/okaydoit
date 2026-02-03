@@ -13,7 +13,7 @@ export class AgentService {
    * Create a new agent for a user
    * This spawns a new container running OpenClaw
    */
-  async create(userId: string): Promise<Agent> {
+  async create(userId: string, brain?: string): Promise<Agent> {
     // Check if user already has an agent
     const existing = await db.agents.findByUserId(userId);
     if (existing && existing.status !== 'terminated') {
@@ -21,14 +21,14 @@ export class AgentService {
     }
 
     // Create agent record
-    const agent = await db.agents.create({ userId, provider: 'railway' });
+    const agent = await db.agents.create({ userId, brain });
 
     // Start provisioning in background
     this.provision(agent).catch(err => {
       console.error(`[AgentService] Provision failed for ${agent.id}:`, err);
       db.agents.update(agent.id, {
         status: 'error',
-        lastError: String(err),
+        last_error: String(err),
       });
     });
 
@@ -51,7 +51,7 @@ export class AgentService {
       // Update agent with service ID
       await db.agents.update(agent.id, {
         status: 'starting',
-        providerServiceId: service.id,
+        provider_service_id: service.id,
       });
 
       // Poll for deployment to complete
@@ -71,7 +71,7 @@ export class AgentService {
           if (healthy) {
             await db.agents.update(agent.id, {
               status: 'active',
-              gatewayUrl: status.url,
+              gateway_url: status.url,
             });
             console.log(`[AgentService] Agent ${agent.id} is active at ${status.url}`);
             return;
@@ -87,7 +87,7 @@ export class AgentService {
     } catch (err) {
       await db.agents.update(agent.id, {
         status: 'error',
-        lastError: String(err),
+        last_error: String(err),
       });
       throw err;
     }
@@ -140,11 +140,11 @@ export class AgentService {
         const channels = await this.fetchChannelStatus(agent.gateway_url);
         if (channels.whatsapp !== undefined) {
           await db.agents.update(agentId, {
-            whatsappConnected: channels.whatsapp.connected,
-            whatsappPhone: channels.whatsapp.phone,
+            whatsapp_connected: channels.whatsapp.connected,
+            whatsapp_phone: channels.whatsapp.phone || null,
           });
           agent.whatsapp_connected = channels.whatsapp.connected;
-          agent.whatsapp_phone = channels.whatsapp.phone;
+          agent.whatsapp_phone = channels.whatsapp.phone || null;
         }
       } catch {
         // Ignore - return cached data
@@ -165,7 +165,46 @@ export class AgentService {
       signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) return {};
-    return response.json();
+    return response.json() as Promise<{
+      whatsapp?: { connected: boolean; phone?: string };
+      telegram?: { connected: boolean };
+    }>;
+  }
+
+  /**
+   * Get agent by user's phone number (for incoming messages)
+   */
+  async getAgentByUserPhone(phone: string): Promise<Agent | null> {
+    return db.agents.findByPhone(phone);
+  }
+
+  /**
+   * Send a message to the agent and get response
+   * This forwards the message to the OpenClaw gateway
+   */
+  async sendMessage(agentId: string, message: string, fromPhone: string): Promise<string> {
+    const agent = await db.agents.findById(agentId);
+    if (!agent || !agent.gateway_url) {
+      throw new Error('Agent not found or not active');
+    }
+
+    // Record activity
+    await this.recordActivity(agentId);
+
+    // Forward to OpenClaw gateway
+    const response = await fetch(`${agent.gateway_url}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message, from: fromPhone }),
+      signal: AbortSignal.timeout(60000), // 60s for AI response
+    });
+
+    if (!response.ok) {
+      throw new Error(`Gateway error: ${response.status}`);
+    }
+
+    const data = await response.json() as { reply: string };
+    return data.reply;
   }
 
   /**

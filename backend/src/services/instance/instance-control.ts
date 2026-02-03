@@ -90,7 +90,7 @@ export class InstanceControl {
       throw new Error(`Failed to get channel status: ${response.status}`);
     }
 
-    return response.json();
+    return response.json() as Promise<Record<string, unknown>>;
   }
 
   /**
@@ -225,7 +225,7 @@ export class InstanceControl {
       throw new Error(`Workspace request failed: ${response.status}`);
     }
 
-    return response.json();
+    return response.json() as Promise<Record<string, string>>;
   }
 
   /**

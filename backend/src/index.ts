@@ -4,6 +4,13 @@ import websocket from '@fastify/websocket';
 import { config } from './config/index.js';
 import { registerRoutes } from './api/routes.js';
 
+// Extend Fastify request type to include rawBody
+declare module 'fastify' {
+  interface FastifyRequest {
+    rawBody?: Buffer;
+  }
+}
+
 const app = Fastify({
   logger: {
     level: config.logLevel,
@@ -12,6 +19,22 @@ const app = Fastify({
     },
   },
 });
+
+// Add raw body support for Stripe webhooks
+app.addContentTypeParser(
+  'application/json',
+  { parseAs: 'buffer' },
+  (req, body, done) => {
+    // Store raw body for webhook signature verification
+    req.rawBody = Buffer.isBuffer(body) ? body : Buffer.from(body);
+    try {
+      const json = JSON.parse(body.toString());
+      done(null, json);
+    } catch (err) {
+      done(err as Error, undefined);
+    }
+  }
+);
 
 async function start() {
   await app.register(cors, {
