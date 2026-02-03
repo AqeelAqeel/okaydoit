@@ -5,13 +5,11 @@
   "description": "Managed AI agent compute platform",
   "workspaces": [
     "backend",
-    "web",
     "site"
   ],
   "scripts": {
-    "dev": "npm run dev --workspace=backend & npm run dev --workspace=web",
+    "dev": "npm run dev --workspace=backend & npm run dev --workspace=site",
     "dev:backend": "npm run dev --workspace=backend",
-    "dev:web": "npm run dev --workspace=web",
     "dev:site": "npm run dev --workspace=site",
     "build": "npm run build --workspaces",
     "lint": "npm run lint --workspaces",

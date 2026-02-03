@@ -9,12 +9,12 @@ OkayDoIt is a managed AI agent compute platform. Users provision personal AI ass
 ## Commands
 
 ```bash
-# Development (starts both backend and web concurrently)
+# Development (starts both backend and site concurrently)
 npm run dev
 
 # Individual workspaces
 npm run dev:backend          # Backend only (tsx watch, port 3001)
-npm run dev:web              # Web only (Vite, port 3000)
+npm run dev:site             # Site only (Vite, port 3002)
 
 # Build & Test
 npm run build                # Build all workspaces
@@ -49,10 +49,11 @@ User's Phone (WhatsApp/Telegram)
   - `src/services/` - Business logic (AgentService, VastService, InstanceControl)
   - `src/config/` - Configuration loader
 
-- **web/** - React 19 + Vite frontend
-  - `src/pages/` - Onboarding, Dashboard
+- **site/** - React 19 + Vite frontend (marketing + app)
+  - `src/pages/` - Home, Blog, and `/app/*` routes (Onboarding, Dashboard)
+  - `src/components/` - Landing sections, layout, blog components
   - TailwindCSS for styling
-  - Vite proxy routes `/api` and `/webhooks` to backend
+  - Deployed to Vercel at okaydoit.vercel.app
 
 - **infra/vast/** - Infrastructure for GPU instances
   - `Dockerfile` - Golden image for VAST instances
